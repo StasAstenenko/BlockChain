@@ -1,11 +1,8 @@
 'use client';
 
+import { Transaction } from '@/types/transactionTypes';
+import { startWebSocket, stopWebSocket } from '@/utils/startWebSoket';
 import { useEffect, useRef, useState } from 'react';
-
-interface Transaction {
-  hash: string;
-  amount: number;
-}
 
 const TransactionComponent = () => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -14,47 +11,22 @@ const TransactionComponent = () => {
   const isSubscribedRef = useRef(false);
 
   const handleStart = () => {
-    if (isSubscribedRef.current) return;
-
-    socketRef.current = new WebSocket('wss://ws.blockchain.info/inv');
-
-    socketRef.current.onopen = () => {
-      socketRef.current?.send(JSON.stringify({ op: 'unconfirmed_sub' }));
-      isSubscribedRef.current = true;
-    };
-
-    socketRef.current.onmessage = (event: MessageEvent) => {
-      const data = JSON.parse(event.data);
-      const outputs = data.x.out;
-      const txValue: number =
-        outputs.reduce(
-          (sum: number, output: { value: number }) => sum + output.value,
-          0
-        ) / 100000000;
-
-      setTransactions((prev: Transaction[]) => [
-        { hash: data.x.hash, amount: txValue },
-        ...prev,
-      ]);
-      setTotal((prev: number) => prev + txValue);
-    };
-
-    socketRef.current.onclose = () => {
-      isSubscribedRef.current = false;
-    };
+    startWebSocket({
+      isSubscribedRef,
+      socketRef,
+      setTransactions,
+      setTotal,
+    });
   };
 
   const handleStop = () => {
-    if (socketRef.current) {
-      socketRef.current.close();
-    }
+    stopWebSocket(socketRef, isSubscribedRef);
   };
 
   const handleReset = () => {
     setTransactions([]);
     setTotal(0);
   };
-
   useEffect(() => {
     return () => {
       if (socketRef.current) {
